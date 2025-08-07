@@ -198,6 +198,107 @@ async def get_tags():
             all_tags.extend(tag_list)
     return {"tags": list(set(all_tags))}
 
+# Todo endpoints
+@app.get("/api/todos")
+async def get_todos(date: Optional[str] = None):
+    query = {}
+    if date:
+        query["date"] = date
+    
+    todos_list = list(todos.find(query).sort("created_at", -1))
+    for todo in todos_list:
+        todo["_id"] = str(todo["_id"])
+    return {"todos": todos_list}
+
+@app.post("/api/todos")
+async def create_todo(todo: Todo):
+    todo_dict = todo.dict()
+    todo_dict["id"] = str(uuid.uuid4())
+    todo_dict["created_at"] = datetime.now()
+    
+    result = todos.insert_one(todo_dict)
+    todo_dict["_id"] = str(result.inserted_id)
+    return {"message": "Todo created successfully", "todo": todo_dict}
+
+@app.put("/api/todos/{todo_id}")
+async def update_todo(todo_id: str, todo: Todo):
+    todo_dict = todo.dict()
+    del todo_dict["id"]
+    
+    result = todos.update_one(
+        {"id": todo_id},
+        {"$set": todo_dict}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Todo not found")
+    
+    return {"message": "Todo updated successfully"}
+
+@app.delete("/api/todos/{todo_id}")
+async def delete_todo(todo_id: str):
+    result = todos.delete_one({"id": todo_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Todo not found")
+    return {"message": "Todo deleted successfully"}
+
+# Habit tracking endpoints  
+@app.get("/api/habits")
+async def get_habits(date: Optional[str] = None, days: int = 30):
+    query = {}
+    if date:
+        query["date"] = date
+    
+    # Get recent habits for analysis
+    habits_list = list(dev_tracking.find().sort("date", -1).limit(days))
+    
+    # Extract unique habits and their completion status
+    habit_data = {}
+    for entry in habits_list:
+        entry_date = entry.get("date")
+        habits = entry.get("habits", {})
+        for habit_name, completed in habits.items():
+            if habit_name not in habit_data:
+                habit_data[habit_name] = []
+            habit_data[habit_name].append({
+                "date": entry_date,
+                "completed": completed
+            })
+    
+    return {"habits": habit_data}
+
+@app.post("/api/habits/toggle")
+async def toggle_habit(data: dict):
+    habit_name = data.get("habit_name")
+    date_str = data.get("date")
+    
+    if not habit_name or not date_str:
+        raise HTTPException(status_code=400, detail="habit_name and date are required")
+    
+    # Find existing entry for the date
+    existing_entry = dev_tracking.find_one({"date": date_str})
+    
+    if existing_entry:
+        # Update existing entry
+        habits = existing_entry.get("habits", {})
+        habits[habit_name] = not habits.get(habit_name, False)
+        
+        result = dev_tracking.update_one(
+            {"date": date_str},
+            {"$set": {"habits": habits}}
+        )
+    else:
+        # Create new entry
+        new_entry = {
+            "id": str(uuid.uuid4()),
+            "date": date_str,
+            "habits": {habit_name: True},
+            "created_at": datetime.now()
+        }
+        result = dev_tracking.insert_one(new_entry)
+    
+    return {"message": "Habit toggled successfully", "habit_name": habit_name}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8001)
