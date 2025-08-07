@@ -28,6 +28,7 @@ db = client[DB_NAME]
 # Collections
 diary_entries = db.diary_entries
 dev_tracking = db.dev_tracking
+todos = db.todos
 
 # Pydantic models
 class DiaryEntry(BaseModel):
