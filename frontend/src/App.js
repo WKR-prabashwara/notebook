@@ -1,57 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, BookOpen, TrendingUp, PlusCircle, Settings, Search, Filter, Tag, Clock, Target, Brain, Moon, Award, Heart, Edit3, Save, X } from 'lucide-react';
+import { Calendar, BookOpen, TrendingUp, PlusCircle, Search, Filter, Tag, Clock, Edit3, Save, X, Grid3X3, List, Eye } from 'lucide-react';
 import { Card, CardHeader, CardContent, CardTitle } from './components/ui/card';
 import { Button } from './components/ui/button';
 import { Input } from './components/ui/input';
-import { Textarea } from './components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './components/ui/select';
 import { Badge } from './components/ui/badge';
-import { Separator } from './components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
-import { Progress } from './components/ui/progress';
+import DiaryEditor from './components/DiaryEditor';
+import DevelopmentPage from './components/DevelopmentPage';
 import './App.css';
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL;
 
 function App() {
   const [activeTab, setActiveTab] = useState('diary');
+  const [currentView, setCurrentView] = useState('list'); // 'diary', 'development', 'editor'
   const [diaryEntries, setDiaryEntries] = useState([]);
-  const [devEntries, setDevEntries] = useState([]);
-  const [devStats, setDevStats] = useState({});
-  const [isNewEntryOpen, setIsNewEntryOpen] = useState(false);
-  const [isNewDevEntryOpen, setIsNewDevEntryOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' or 'list'
   const [organizationMethod, setOrganizationMethod] = useState('date');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [editingEntry, setEditingEntry] = useState(null);
 
-  // New diary entry state
-  const [newEntry, setNewEntry] = useState({
-    title: '',
-    content: '',
-    date: new Date().toISOString().split('T')[0],
-    category: '',
-    tags: []
-  });
-
-  // New dev entry state
-  const [newDevEntry, setNewDevEntry] = useState({
-    date: new Date().toISOString().split('T')[0],
-    habits: {},
-    mood: 5,
-    sleep_hours: 8,
-    goals_progress: {},
-    skills_practiced: [],
-    achievements: [],
-    daily_reflection: ''
-  });
-
   useEffect(() => {
-    fetchDiaryEntries();
-    fetchDevEntries();
-    fetchDevStats();
-  }, []);
+    if (activeTab === 'diary') {
+      fetchDiaryEntries();
+    }
+  }, [activeTab]);
 
   const fetchDiaryEntries = async () => {
     try {
@@ -60,82 +35,6 @@ function App() {
       setDiaryEntries(data.entries || []);
     } catch (error) {
       console.error('Error fetching diary entries:', error);
-    }
-  };
-
-  const fetchDevEntries = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/personal-development`);
-      const data = await response.json();
-      setDevEntries(data.entries || []);
-    } catch (error) {
-      console.error('Error fetching dev entries:', error);
-    }
-  };
-
-  const fetchDevStats = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/personal-development/stats`);
-      const data = await response.json();
-      setDevStats(data);
-    } catch (error) {
-      console.error('Error fetching dev stats:', error);
-    }
-  };
-
-  const handleCreateDiaryEntry = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/diary-entries`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(newEntry),
-      });
-      
-      if (response.ok) {
-        setNewEntry({
-          title: '',
-          content: '',
-          date: new Date().toISOString().split('T')[0],
-          category: '',
-          tags: []
-        });
-        setIsNewEntryOpen(false);
-        fetchDiaryEntries();
-      }
-    } catch (error) {
-      console.error('Error creating diary entry:', error);
-    }
-  };
-
-  const handleCreateDevEntry = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/personal-development`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(newDevEntry),
-      });
-      
-      if (response.ok) {
-        setNewDevEntry({
-          date: new Date().toISOString().split('T')[0],
-          habits: {},
-          mood: 5,
-          sleep_hours: 8,
-          goals_progress: {},
-          skills_practiced: [],
-          achievements: [],
-          daily_reflection: ''
-        });
-        setIsNewDevEntryOpen(false);
-        fetchDevEntries();
-        fetchDevStats();
-      }
-    } catch (error) {
-      console.error('Error creating dev entry:', error);
     }
   };
 
@@ -153,6 +52,232 @@ function App() {
       day: 'numeric'
     });
   };
+
+  const handleEditEntry = (entry) => {
+    setEditingEntry(entry);
+    setCurrentView('editor');
+  };
+
+  const handleViewEntry = (entry) => {
+    setEditingEntry(entry);
+    setCurrentView('view');
+  };
+
+  const handleBackToList = () => {
+    setCurrentView('list');
+    setEditingEntry(null);
+    fetchDiaryEntries(); // Refresh entries
+  };
+
+  const renderDiaryEntries = () => {
+    if (viewMode === 'list') {
+      return (
+        <div className="entries-list">
+          {filteredEntries.map((entry) => (
+            <Card key={entry.id} className="diary-card list-view">
+              <CardHeader className="card-header-list">
+                <div className="entry-meta-list">
+                  <CardTitle className="entry-title-list">{entry.title}</CardTitle>
+                  <div className="entry-actions">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleViewEntry(entry)}
+                      className="action-button"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleEditEntry(entry)}
+                      className="action-button"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="entry-meta-secondary">
+                  <div className="entry-date-list">
+                    <Clock className="w-4 h-4 mr-1" />
+                    {formatDate(entry.date)}
+                  </div>
+                  {entry.category && (
+                    <Badge variant="secondary" className="category-badge-list">
+                      <Tag className="w-3 h-3 mr-1" />
+                      {entry.category}
+                    </Badge>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="card-content-list">
+                <div className="entry-preview-list">
+                  {entry.content.replace(/<[^>]*>/g, '').substring(0, 150)}
+                  {entry.content.length > 150 && '...'}
+                </div>
+                {entry.tags && entry.tags.length > 0 && (
+                  <div className="tags-container-list">
+                    {entry.tags.map((tag, index) => (
+                      <Badge key={index} variant="outline" className="tag-badge-list">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <div className="entries-grid">
+        {filteredEntries.map((entry) => (
+          <Card key={entry.id} className="diary-card grid-view">
+            <CardHeader className="card-header">
+              <div className="entry-meta">
+                <CardTitle className="entry-title">{entry.title}</CardTitle>
+                <div className="entry-actions">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleViewEntry(entry)}
+                    className="action-button"
+                  >
+                    <Eye className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleEditEntry(entry)}
+                    className="action-button"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+              <div className="entry-date">
+                <Clock className="w-4 h-4 mr-1" />
+                {formatDate(entry.date)}
+              </div>
+              {entry.category && (
+                <Badge variant="secondary" className="category-badge">
+                  <Tag className="w-3 h-3 mr-1" />
+                  {entry.category}
+                </Badge>
+              )}
+            </CardHeader>
+            <CardContent className="card-content">
+              <div className="entry-preview">
+                {entry.content.replace(/<[^>]*>/g, '').substring(0, 200)}
+                {entry.content.length > 200 && '...'}
+              </div>
+              {entry.tags && entry.tags.length > 0 && (
+                <div className="tags-container">
+                  {entry.tags.map((tag, index) => (
+                    <Badge key={index} variant="outline" className="tag-badge">
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  };
+
+  const renderEntryView = () => {
+    if (!editingEntry) return null;
+
+    return (
+      <div className="entry-view">
+        <div className="entry-view-header">
+          <Button 
+            variant="ghost" 
+            onClick={handleBackToList}
+            className="back-button"
+          >
+            <X className="w-4 h-4 mr-2" />
+            Close
+          </Button>
+          <Button 
+            variant="outline" 
+            onClick={() => setCurrentView('editor')}
+            className="edit-button"
+          >
+            <Edit3 className="w-4 h-4 mr-2" />
+            Edit Entry
+          </Button>
+        </div>
+        
+        <Card className="entry-view-card">
+          <CardHeader className="entry-view-card-header">
+            <CardTitle className="entry-view-title">{editingEntry.title}</CardTitle>
+            <div className="entry-view-meta">
+              <div className="entry-view-date">
+                <Clock className="w-4 h-4 mr-1" />
+                {formatDate(editingEntry.date)}
+              </div>
+              {editingEntry.category && (
+                <Badge variant="secondary" className="entry-view-category">
+                  <Tag className="w-3 h-3 mr-1" />
+                  {editingEntry.category}
+                </Badge>
+              )}
+            </div>
+            {editingEntry.tags && editingEntry.tags.length > 0 && (
+              <div className="entry-view-tags">
+                {editingEntry.tags.map((tag, index) => (
+                  <Badge key={index} variant="outline" className="entry-view-tag">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </CardHeader>
+          <CardContent className="entry-view-content">
+            <div 
+              className="entry-view-body"
+              dangerouslySetInnerHTML={{ __html: editingEntry.content }}
+            />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  };
+
+  if (currentView === 'editor') {
+    return (
+      <div className="app-container">
+        <DiaryEditor 
+          onBack={handleBackToList}
+          editEntry={editingEntry}
+        />
+      </div>
+    );
+  }
+
+  if (currentView === 'view') {
+    return (
+      <div className="app-container">
+        <header className="mystical-header">
+          <div className="header-content">
+            <div className="title-section">
+              <BookOpen className="book-icon" />
+              <h1 className="app-title">The Spiderwick Chronicles</h1>
+              <p className="app-subtitle">Personal Grimoire & Development Tracker</p>
+            </div>
+          </div>
+        </header>
+        <main className="main-content">
+          {renderEntryView()}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="app-container">
@@ -204,7 +329,7 @@ function App() {
                 
                 <Select value={organizationMethod} onValueChange={setOrganizationMethod}>
                   <SelectTrigger className="organization-select">
-                    <Filter className="w-4 h-4 mr-2" />
+                    <Filter className="w-4 h-4 mr-1" />
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -213,251 +338,65 @@ function App() {
                     <SelectItem value="tags">By Tags</SelectItem>
                   </SelectContent>
                 </Select>
+
+                {/* View Toggle */}
+                <div className="view-toggle">
+                  <Button
+                    variant={viewMode === 'grid' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setViewMode('grid')}
+                    className="view-button"
+                  >
+                    <Grid3X3 className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === 'list' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setViewMode('list')}
+                    className="view-button"
+                  >
+                    <List className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
 
-              <Dialog open={isNewEntryOpen} onOpenChange={setIsNewEntryOpen}>
-                <DialogTrigger asChild>
-                  <Button className="create-button">
-                    <PlusCircle className="w-4 h-4 mr-2" />
-                    New Entry
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="entry-dialog">
-                  <DialogHeader>
-                    <DialogTitle>Create New Diary Entry</DialogTitle>
-                  </DialogHeader>
-                  <div className="entry-form">
-                    <Input
-                      placeholder="Entry title..."
-                      value={newEntry.title}
-                      onChange={(e) => setNewEntry({...newEntry, title: e.target.value})}
-                      className="title-input"
-                    />
-                    <Textarea
-                      placeholder="Write your thoughts..."
-                      value={newEntry.content}
-                      onChange={(e) => setNewEntry({...newEntry, content: e.target.value})}
-                      className="content-textarea"
-                      rows={8}
-                    />
-                    <div className="form-row">
-                      <Input
-                        type="date"
-                        value={newEntry.date}
-                        onChange={(e) => setNewEntry({...newEntry, date: e.target.value})}
-                        className="date-input"
-                      />
-                      <Input
-                        placeholder="Category"
-                        value={newEntry.category}
-                        onChange={(e) => setNewEntry({...newEntry, category: e.target.value})}
-                        className="category-input"
-                      />
-                    </div>
-                    <div className="dialog-actions">
-                      <Button variant="outline" onClick={() => setIsNewEntryOpen(false)}>
-                        Cancel
-                      </Button>
-                      <Button onClick={handleCreateDiaryEntry}>
-                        <Save className="w-4 h-4 mr-2" />
-                        Save Entry
-                      </Button>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
+              <Button 
+                onClick={() => setCurrentView('editor')}
+                className="create-button"
+              >
+                <PlusCircle className="w-4 h-4 mr-2" />
+                New Entry
+              </Button>
             </div>
 
             {/* Diary Entries */}
-            <div className="entries-grid">
-              {filteredEntries.map((entry) => (
-                <Card key={entry.id} className="diary-card">
-                  <CardHeader className="card-header">
-                    <div className="entry-meta">
-                      <CardTitle className="entry-title">{entry.title}</CardTitle>
-                      <div className="entry-date">
-                        <Clock className="w-4 h-4 mr-1" />
-                        {formatDate(entry.date)}
-                      </div>
-                    </div>
-                    {entry.category && (
-                      <Badge variant="secondary" className="category-badge">
-                        <Tag className="w-3 h-3 mr-1" />
-                        {entry.category}
-                      </Badge>
-                    )}
-                  </CardHeader>
-                  <CardContent className="card-content">
-                    <div className="entry-preview">
-                      {entry.content.substring(0, 200)}
-                      {entry.content.length > 200 && '...'}
-                    </div>
-                    {entry.tags && entry.tags.length > 0 && (
-                      <div className="tags-container">
-                        {entry.tags.map((tag, index) => (
-                          <Badge key={index} variant="outline" className="tag-badge">
-                            {tag}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
+            {filteredEntries.length > 0 ? (
+              renderDiaryEntries()
+            ) : (
+              <div className="no-entries">
+                <Card className="empty-state-card">
+                  <CardContent className="empty-state-content">
+                    <BookOpen className="empty-state-icon" />
+                    <h3 className="empty-state-title">No diary entries yet</h3>
+                    <p className="empty-state-description">
+                      Start your mystical journey by writing your first chronicle entry.
+                    </p>
+                    <Button 
+                      onClick={() => setCurrentView('editor')}
+                      className="empty-state-button"
+                    >
+                      <PlusCircle className="w-4 h-4 mr-2" />
+                      Create First Entry
+                    </Button>
                   </CardContent>
                 </Card>
-              ))}
-            </div>
+              </div>
+            )}
           </div>
         )}
 
         {activeTab === 'development' && (
-          <div className="development-section">
-            <div className="dev-controls">
-              <Dialog open={isNewDevEntryOpen} onOpenChange={setIsNewDevEntryOpen}>
-                <DialogTrigger asChild>
-                  <Button className="create-button">
-                    <PlusCircle className="w-4 h-4 mr-2" />
-                    Track Today
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="dev-dialog">
-                  <DialogHeader>
-                    <DialogTitle>Personal Development Tracking</DialogTitle>
-                  </DialogHeader>
-                  <div className="dev-form">
-                    <div className="form-row">
-                      <Input
-                        type="date"
-                        value={newDevEntry.date}
-                        onChange={(e) => setNewDevEntry({...newDevEntry, date: e.target.value})}
-                        className="date-input"
-                      />
-                    </div>
-                    
-                    <div className="mood-section">
-                      <label className="form-label">Mood (1-10)</label>
-                      <Input
-                        type="number"
-                        min="1"
-                        max="10"
-                        value={newDevEntry.mood}
-                        onChange={(e) => setNewDevEntry({...newDevEntry, mood: parseInt(e.target.value)})}
-                        className="mood-input"
-                      />
-                    </div>
-
-                    <div className="sleep-section">
-                      <label className="form-label">Sleep Hours</label>
-                      <Input
-                        type="number"
-                        step="0.5"
-                        min="0"
-                        max="24"
-                        value={newDevEntry.sleep_hours}
-                        onChange={(e) => setNewDevEntry({...newDevEntry, sleep_hours: parseFloat(e.target.value)})}
-                        className="sleep-input"
-                      />
-                    </div>
-
-                    <div className="reflection-section">
-                      <label className="form-label">Daily Reflection</label>
-                      <Textarea
-                        placeholder="How was your day? What did you learn?"
-                        value={newDevEntry.daily_reflection}
-                        onChange={(e) => setNewDevEntry({...newDevEntry, daily_reflection: e.target.value})}
-                        className="reflection-textarea"
-                        rows={4}
-                      />
-                    </div>
-
-                    <div className="dialog-actions">
-                      <Button variant="outline" onClick={() => setIsNewDevEntryOpen(false)}>
-                        Cancel
-                      </Button>
-                      <Button onClick={handleCreateDevEntry}>
-                        <Save className="w-4 h-4 mr-2" />
-                        Save Entry
-                      </Button>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </div>
-
-            {/* Stats Dashboard */}
-            <div className="stats-grid">
-              <Card className="stat-card">
-                <CardHeader className="stat-header">
-                  <CardTitle className="stat-title">
-                    <Heart className="w-5 h-5 mr-2 text-red-500" />
-                    Average Mood
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="stat-value">{devStats.mood_average || 0}/10</div>
-                  <Progress value={(devStats.mood_average || 0) * 10} className="stat-progress" />
-                </CardContent>
-              </Card>
-
-              <Card className="stat-card">
-                <CardHeader className="stat-header">
-                  <CardTitle className="stat-title">
-                    <Moon className="w-5 h-5 mr-2 text-blue-500" />
-                    Average Sleep
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="stat-value">{devStats.sleep_average || 0}h</div>
-                  <Progress value={((devStats.sleep_average || 0) / 10) * 100} className="stat-progress" />
-                </CardContent>
-              </Card>
-
-              <Card className="stat-card">
-                <CardHeader className="stat-header">
-                  <CardTitle className="stat-title">
-                    <Target className="w-5 h-5 mr-2 text-green-500" />
-                    Total Entries
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="stat-value">{devStats.total_entries || 0}</div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Recent Development Entries */}
-            <div className="dev-entries">
-              <h3 className="section-title">Recent Development Entries</h3>
-              <div className="dev-entries-list">
-                {devEntries.slice(0, 5).map((entry) => (
-                  <Card key={entry.id} className="dev-entry-card">
-                    <CardHeader className="dev-entry-header">
-                      <div className="dev-entry-date">
-                        <Calendar className="w-4 h-4 mr-2" />
-                        {formatDate(entry.date)}
-                      </div>
-                      <div className="dev-entry-metrics">
-                        <Badge variant="outline">
-                          <Heart className="w-3 h-3 mr-1" />
-                          Mood: {entry.mood}/10
-                        </Badge>
-                        <Badge variant="outline">
-                          <Moon className="w-3 h-3 mr-1" />
-                          Sleep: {entry.sleep_hours}h
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    {entry.daily_reflection && (
-                      <CardContent>
-                        <div className="reflection-preview">
-                          {entry.daily_reflection.substring(0, 150)}
-                          {entry.daily_reflection.length > 150 && '...'}
-                        </div>
-                      </CardContent>
-                    )}
-                  </Card>
-                ))}
-              </div>
-            </div>
-          </div>
+          <DevelopmentPage />
         )}
       </main>
     </div>
