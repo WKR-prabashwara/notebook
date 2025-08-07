@@ -1509,25 +1509,29 @@ body::before {
   color: #3c2e26;
 }
 
-/* Quill Editor Custom Styles */
-.ql-toolbar.ql-snow {
-  border-top: 1px solid rgba(139, 111, 71, 0.3);
-  border-left: 1px solid rgba(139, 111, 71, 0.3);
-  border-right: 1px solid rgba(139, 111, 71, 0.3);
-  border-bottom: none;
-  border-radius: 8px 8px 0 0;
-  background: rgba(245, 241, 235, 0.3);
+/* Markdown Editor Custom Styles */
+.w-md-editor {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-radius: 8px;
+  overflow: hidden;
 }
 
-.ql-container.ql-snow {
-  border-bottom: 1px solid rgba(139, 111, 71, 0.3);
-  border-left: 1px solid rgba(139, 111, 71, 0.3);
-  border-right: 1px solid rgba(139, 111, 71, 0.3);
-  border-top: none;
-  border-radius: 0 0 8px 8px;
+.w-md-editor-text-area {
+  font-family: 'EB Garamond', serif !important;
+  font-size: 1.1rem !important;
+  line-height: 1.7 !important;
+  color: #3c2e26 !important;
 }
 
-.ql-editor.ql-blank::before {
-  color: rgba(139, 111, 71, 0.6);
-  font-style: italic;
+.w-md-editor-bar {
+  background: rgba(245, 241, 235, 0.3) !important;
+  border-bottom: 1px solid rgba(139, 111, 71, 0.2) !important;
+}
+
+.w-md-editor-bar svg {
+  color: #8b6f47 !important;
+}
+
+.w-md-editor-bar button:hover {
+  background: rgba(212, 175, 55, 0.1) !important;
 }
