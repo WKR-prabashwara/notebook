@@ -1,75 +1,187 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from pymongo import MongoClient
+from typing import List, Optional, Dict, Any
 import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List
+from datetime import datetime, date
 import uuid
-from datetime import datetime
 
-
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
-
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
-
-# Create the main app without a prefix
 app = FastAPI()
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
-
-
-# Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
-
-# Include the router in the main app
-app.include_router(api_router)
-
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
     allow_origins=["*"],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+# MongoDB connection
+MONGO_URL = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
+DB_NAME = os.environ.get('DB_NAME', 'spiderwick_diary')
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
+client = MongoClient(MONGO_URL)
+db = client[DB_NAME]
+
+# Collections
+diary_entries = db.diary_entries
+dev_tracking = db.dev_tracking
+
+# Pydantic models
+class DiaryEntry(BaseModel):
+    id: Optional[str] = None
+    title: str
+    content: str
+    date: str
+    category: Optional[str] = None
+    tags: Optional[List[str]] = []
+    media: Optional[List[str]] = []
+    created_at: Optional[datetime] = None
+
+class PersonalDevEntry(BaseModel):
+    id: Optional[str] = None
+    date: str
+    habits: Optional[Dict[str, bool]] = {}
+    mood: Optional[int] = None
+    sleep_hours: Optional[float] = None
+    goals_progress: Optional[Dict[str, int]] = {}
+    skills_practiced: Optional[List[str]] = []
+    achievements: Optional[List[str]] = []
+    daily_reflection: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+# API endpoints
+@app.get("/api/health")
+async def health():
+    return {"status": "healthy", "message": "Spiderwick Diary API is running"}
+
+# Diary Entries endpoints
+@app.get("/api/diary-entries")
+async def get_diary_entries(
+    limit: int = 50,
+    category: Optional[str] = None,
+    tag: Optional[str] = None
+):
+    query = {}
+    if category:
+        query["category"] = category
+    if tag:
+        query["tags"] = {"$in": [tag]}
+    
+    entries = list(diary_entries.find(query).sort("date", -1).limit(limit))
+    for entry in entries:
+        entry["_id"] = str(entry["_id"])
+    return {"entries": entries}
+
+@app.post("/api/diary-entries")
+async def create_diary_entry(entry: DiaryEntry):
+    entry_dict = entry.dict()
+    entry_dict["id"] = str(uuid.uuid4())
+    entry_dict["created_at"] = datetime.now()
+    
+    result = diary_entries.insert_one(entry_dict)
+    entry_dict["_id"] = str(result.inserted_id)
+    return {"message": "Entry created successfully", "entry": entry_dict}
+
+@app.get("/api/diary-entries/{entry_id}")
+async def get_diary_entry(entry_id: str):
+    entry = diary_entries.find_one({"id": entry_id})
+    if not entry:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    entry["_id"] = str(entry["_id"])
+    return entry
+
+@app.put("/api/diary-entries/{entry_id}")
+async def update_diary_entry(entry_id: str, entry: DiaryEntry):
+    entry_dict = entry.dict()
+    del entry_dict["id"]
+    
+    result = diary_entries.update_one(
+        {"id": entry_id},
+        {"$set": entry_dict}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    
+    return {"message": "Entry updated successfully"}
+
+@app.delete("/api/diary-entries/{entry_id}")
+async def delete_diary_entry(entry_id: str):
+    result = diary_entries.delete_one({"id": entry_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    return {"message": "Entry deleted successfully"}
+
+# Personal Development endpoints
+@app.get("/api/personal-development")
+async def get_dev_entries(limit: int = 30):
+    entries = list(dev_tracking.find().sort("date", -1).limit(limit))
+    for entry in entries:
+        entry["_id"] = str(entry["_id"])
+    return {"entries": entries}
+
+@app.post("/api/personal-development")
+async def create_dev_entry(entry: PersonalDevEntry):
+    entry_dict = entry.dict()
+    entry_dict["id"] = str(uuid.uuid4())
+    entry_dict["created_at"] = datetime.now()
+    
+    result = dev_tracking.insert_one(entry_dict)
+    entry_dict["_id"] = str(result.inserted_id)
+    return {"message": "Development entry created successfully", "entry": entry_dict}
+
+@app.get("/api/personal-development/stats")
+async def get_dev_stats():
+    # Get recent entries for stats calculation
+    recent_entries = list(dev_tracking.find().sort("date", -1).limit(30))
+    
+    # Calculate streaks, averages, etc.
+    habit_streaks = {}
+    mood_average = 0
+    sleep_average = 0
+    
+    if recent_entries:
+        # Calculate mood average
+        mood_values = [entry.get("mood", 0) for entry in recent_entries if entry.get("mood")]
+        mood_average = sum(mood_values) / len(mood_values) if mood_values else 0
+        
+        # Calculate sleep average
+        sleep_values = [entry.get("sleep_hours", 0) for entry in recent_entries if entry.get("sleep_hours")]
+        sleep_average = sum(sleep_values) / len(sleep_values) if sleep_values else 0
+        
+        # Calculate habit streaks (simplified)
+        for entry in recent_entries:
+            habits = entry.get("habits", {})
+            for habit, completed in habits.items():
+                if habit not in habit_streaks:
+                    habit_streaks[habit] = 0
+                if completed:
+                    habit_streaks[habit] += 1
+    
+    return {
+        "habit_streaks": habit_streaks,
+        "mood_average": round(mood_average, 1),
+        "sleep_average": round(sleep_average, 1),
+        "total_entries": len(recent_entries)
+    }
+
+@app.get("/api/categories")
+async def get_categories():
+    categories = diary_entries.distinct("category")
+    return {"categories": [cat for cat in categories if cat]}
+
+@app.get("/api/tags")
+async def get_tags():
+    tags = diary_entries.distinct("tags")
+    all_tags = []
+    for tag_list in tags:
+        if tag_list:
+            all_tags.extend(tag_list)
+    return {"tags": list(set(all_tags))}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8001)
