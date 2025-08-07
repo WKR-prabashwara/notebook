@@ -736,30 +736,34 @@ body::before {
   box-shadow: 0 0 20px rgba(212, 175, 55, 0.1);
 }
 
-.quill-container {
-  height: 500px;
+.markdown-editor-container {
+  border: 1px solid rgba(139, 111, 71, 0.3);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
-.quill-container .ql-editor {
-  font-family: 'EB Garamond', serif;
-  font-size: 1.1rem;
-  line-height: 1.7;
-  color: #3c2e26;
+.markdown-editor-container .w-md-editor {
+  background: rgba(255, 255, 255, 0.95);
 }
 
-.quill-container .ql-toolbar {
-  border-top: 1px solid rgba(139, 111, 71, 0.2);
-  border-left: 1px solid rgba(139, 111, 71, 0.2);
-  border-right: 1px solid rgba(139, 111, 71, 0.2);
-  border-bottom: none;
-  background: rgba(245, 241, 235, 0.5);
+.markdown-editor-container .w-md-editor-text-area {
+  font-family: 'EB Garamond', serif !important;
+  font-size: 1.1rem !important;
+  line-height: 1.7 !important;
+  color: #3c2e26 !important;
 }
 
-.quill-container .ql-container {
-  border-bottom: 1px solid rgba(139, 111, 71, 0.2);
-  border-left: 1px solid rgba(139, 111, 71, 0.2);
-  border-right: 1px solid rgba(139, 111, 71, 0.2);
-  border-top: none;
+.markdown-editor-container .w-md-editor-bar {
+  background: rgba(245, 241, 235, 0.5) !important;
+  border-bottom: 1px solid rgba(139, 111, 71, 0.2) !important;
+}
+
+.markdown-editor-container .w-md-editor-bar svg {
+  color: #8b6f47;
+}
+
+.markdown-editor-container .w-md-editor-bar button:hover {
+  background: rgba(212, 175, 55, 0.1) !important;
 }
 
 /* Sidebar */
