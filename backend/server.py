@@ -53,6 +53,21 @@ class PersonalDevEntry(BaseModel):
     daily_reflection: Optional[str] = None
     created_at: Optional[datetime] = None
 
+class Todo(BaseModel):
+    id: Optional[str] = None
+    text: str
+    completed: bool = False
+    date: str
+    priority: str = "medium"
+    created_at: Optional[datetime] = None
+
+class HabitEntry(BaseModel):
+    id: Optional[str] = None
+    date: str
+    habit_name: str
+    completed: bool = False
+    created_at: Optional[datetime] = None
+
 # API endpoints
 @app.get("/api/health")
 async def health():
