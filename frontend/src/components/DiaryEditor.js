@@ -217,14 +217,22 @@ const DiaryEditor = ({ onBack, editEntry = null }) => {
                 />
               </div>
               
-              <div className="quill-container">
-                <ReactQuill
-                  theme="snow"
+              <div className="markdown-editor-container">
+                <MDEditor
                   value={content}
-                  onChange={setContent}
-                  modules={quillModules}
-                  formats={quillFormats}
-                  placeholder="Write your thoughts, discoveries, and magical insights..."
+                  onChange={(val) => setContent(val || '')}
+                  preview="edit"
+                  hideToolbar={false}
+                  visibleDragBar={false}
+                  textareaProps={{
+                    placeholder: 'Write your thoughts, discoveries, and magical insights...',
+                    style: {
+                      fontFamily: 'EB Garamond, serif',
+                      fontSize: '1.1rem',
+                      lineHeight: '1.7'
+                    }
+                  }}
+                  height={500}
                 />
               </div>
             </CardContent>
