@@ -267,6 +267,13 @@ def main():
         tester.test_get_categories,
         tester.test_get_tags,
         tester.test_diary_filtering,
+        tester.test_create_todo,
+        tester.test_get_todos,
+        tester.test_get_todos_by_date,
+        tester.test_update_todo,
+        tester.test_delete_todo,
+        tester.test_get_habits,
+        tester.test_toggle_habit,
         tester.test_error_handling
     ]
     
