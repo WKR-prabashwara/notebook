@@ -158,6 +158,88 @@ class SpiderwickAPITester:
         
         return success1 and success2
 
+    def test_create_todo(self):
+        """Test creating a todo"""
+        test_todo = {
+            "text": "Test todo item",
+            "completed": False,
+            "date": date.today().isoformat(),
+            "priority": "high"
+        }
+        
+        success, response = self.run_test(
+            "Create Todo", "POST", "api/todos", 200, data=test_todo
+        )
+        
+        if success and 'todo' in response:
+            self.created_todo_id = response['todo'].get('id')
+            print(f"   Created todo with ID: {self.created_todo_id}")
+        
+        return success
+
+    def test_get_todos(self):
+        """Test getting todos"""
+        return self.run_test("Get Todos", "GET", "api/todos", 200)
+
+    def test_get_todos_by_date(self):
+        """Test getting todos by date"""
+        today = date.today().isoformat()
+        return self.run_test(
+            "Get Todos by Date", "GET", "api/todos", 200, 
+            params={"date": today}
+        )
+
+    def test_update_todo(self):
+        """Test updating a todo"""
+        if not hasattr(self, 'created_todo_id') or not self.created_todo_id:
+            print("❌ Skipping - No todo ID available")
+            return False
+            
+        updated_todo = {
+            "text": "Updated test todo item",
+            "completed": True,
+            "date": date.today().isoformat(),
+            "priority": "medium"
+        }
+        
+        return self.run_test(
+            "Update Todo", "PUT", f"api/todos/{self.created_todo_id}", 200, data=updated_todo
+        )
+
+    def test_delete_todo(self):
+        """Test deleting a todo"""
+        if not hasattr(self, 'created_todo_id') or not self.created_todo_id:
+            print("❌ Skipping - No todo ID available")
+            return False
+            
+        return self.run_test(
+            "Delete Todo", "DELETE", f"api/todos/{self.created_todo_id}", 200
+        )
+
+    def test_get_habits(self):
+        """Test getting habits"""
+        return self.run_test("Get Habits", "GET", "api/habits", 200)
+
+    def test_toggle_habit(self):
+        """Test toggling a habit"""
+        habit_data = {
+            "habit_name": "test_habit",
+            "date": date.today().isoformat()
+        }
+        
+        success, _ = self.run_test(
+            "Toggle Habit", "POST", "api/habits/toggle", 200, data=habit_data
+        )
+        
+        # Toggle it again to test the toggle functionality
+        if success:
+            success2, _ = self.run_test(
+                "Toggle Habit Again", "POST", "api/habits/toggle", 200, data=habit_data
+            )
+            return success2
+        
+        return success
+
     def test_error_handling(self):
         """Test error handling for non-existent resources"""
         fake_id = str(uuid.uuid4())
